@@ -72,3 +72,53 @@ jobs:
           IMAGE="ghcr.io/reyhanhad/stock-api"
           docker tag "stock-api:${{ github.sha }}" "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:${{ github.sha }}"
+
+      - name: Check GitOps token
+        id: gitops-token
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITOPS_REPO_TOKEN: ${{ secrets.GITOPS_REPO_TOKEN }}
+        run: |
+          if [[ -n "$GITOPS_REPO_TOKEN" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "GITOPS_REPO_TOKEN is not configured; skipping the GitOps image update."
+          fi
+
+      - name: Check out GitOps repository
+        if: steps.gitops-token.outputs.configured == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: Reyhanhad/stock-api-k8s
+          ref: main
+          path: stock-api-k8s
+          token: ${{ secrets.GITOPS_REPO_TOKEN }}
+
+      - name: Open GitOps image update pull request
+        if: steps.gitops-token.outputs.configured == 'true'
+        working-directory: stock-api-k8s
+        env:
+          GH_TOKEN: ${{ secrets.GITOPS_REPO_TOKEN }}
+          IMAGE_SHA: ${{ github.sha }}
+        run: |
+          VALUES_FILE="helm/stock-api/values-gitops.yaml"
+          if grep -qE "^    tag: ${IMAGE_SHA}$" "$VALUES_FILE"; then
+            echo "GitOps already points to ${IMAGE_SHA}; no update is needed."
+            exit 0
+          fi
+
+          BRANCH="automation/stock-api-${IMAGE_SHA:0:12}"
+          git switch -c "$BRANCH"
+          sed -i -E "s/^    tag: .*/    tag: ${IMAGE_SHA}/" "$VALUES_FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VALUES_FILE"
+          git commit -m "chore: propose Stock API ${IMAGE_SHA:0:12}"
+          git push --set-upstream origin "$BRANCH"
+          gh pr create \
+            --repo Reyhanhad/stock-api-k8s \
+            --base main \
+            --head "$BRANCH" \
+            --title "Deploy Stock API ${IMAGE_SHA:0:12}" \
+            --body "This PR updates the GitOps image tag to the Stock API image built by commit ${IMAGE_SHA}. Merge after the Helm validation check passes; Argo CD will then reconcile the workload."

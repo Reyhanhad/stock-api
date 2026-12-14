@@ -157,6 +157,13 @@ GitHub Actions menjalankan test, membangun image, lalu memublikasikannya
 ke GHCR pada push ke branch main. Image diberi tag SHA commit lengkap.
 Test yang gagal menghentikan proses build.
 
+Jika secret Actions `GITOPS_REPO_TOKEN` tersedia, workflow juga membuka
+pull request di repository `stock-api-k8s` untuk memperbarui image SHA
+yang dipakai Argo CD. Periksa dan gabungkan PR tersebut setelah validasi
+Helm berhasil; Argo CD lalu merekonsiliasi versi baru. Token harus berupa
+fine-grained token yang hanya diberi akses ke repository `stock-api-k8s`,
+dengan izin `Contents: Read and write` dan `Pull requests: Read and write`.
+
 Deployment dipicu manual melalui job Jenkins
 `stock-api-deploy-pipeline`, dengan parameter `DEPLOY_SHA`.
 
