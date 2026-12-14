@@ -4,6 +4,7 @@ const express = require("express");
 const { Pool } = require("pg");
 
 const app = express();
+const appVersion = process.env.APP_VERSION || require("../package.json").version;
 app.use(requestLogger);
 app.use(metricsMiddleware);
 app.get("/metrics", metricsHandler);
@@ -29,6 +30,13 @@ app.get("/", (req, res) => {
 
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok" });
+});
+
+app.get("/version", (req, res) => {
+  res.status(200).json({
+    name: "stock-api",
+    version: appVersion,
+  });
 });
 
 app.get("/ready", async (req, res) => {

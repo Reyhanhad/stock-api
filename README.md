@@ -55,6 +55,7 @@ ketika direktori data PostgreSQL masih kosong.
 |---|---|---|
 | GET | `/` | Informasi aplikasi |
 | GET | `/health` | Memeriksa proses API |
+| GET | `/version` | Menampilkan SHA versi image yang sedang berjalan |
 | GET | `/ready` | Memeriksa koneksi database |
 | GET | `/products` | Melihat daftar barang |
 | POST | `/products` | Menambahkan barang |

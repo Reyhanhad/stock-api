@@ -2,6 +2,9 @@ FROM node:24-alpine
 
 WORKDIR /app
 
+ARG APP_VERSION=development
+ENV APP_VERSION=${APP_VERSION}
+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 

@@ -14,6 +14,16 @@ test("GET /health mengembalikan status ok", async () => {
   assert.deepEqual(response.body, { status: "ok" });
 });
 
+test("GET /version mengembalikan nama dan versi aplikasi", async () => {
+  const response = await request(app).get("/version");
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {
+    name: "stock-api",
+    version: "1.0.0",
+  });
+});
+
 test("POST /products menolak stok negatif", async () => {
   const response = await request(app)
     .post("/products")
