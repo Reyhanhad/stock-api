@@ -168,6 +168,10 @@ hari. Gitleaks Action tidak memerlukan license untuk akun GitHub personal.
 Pada penerapan awal gate, `npm audit` menemukan satu advisory `HIGH` pada
 `body-parser@2.3.0` yang ditarik oleh Express. Lockfile diperbarui ke
 `body-parser@2.4.0`; `npm audit fix` kemudian melaporkan nol kerentanan.
+Pemindaian image berikutnya menemukan advisory `HIGH` pada `tar@7.5.22`,
+yang berada di npm bawaan image Node dan tidak dipakai saat aplikasi berjalan.
+Dockerfile kini menghapus npm dan npx setelah instalasi dependency produksi;
+hasil pemindaian ulang CI akan memastikan advisory tersebut sudah hilang.
 
 Jika secret Actions `GITOPS_REPO_TOKEN` tersedia, workflow juga membuka
 pull request di repository `stock-api-k8s` untuk memperbarui image SHA
