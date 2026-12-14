@@ -70,7 +70,7 @@ jobs:
         run: docker build --build-arg APP_VERSION=${{ github.sha }} -t stock-api:${{ github.sha }} .
 
       - name: Generate image SBOM
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: stock-api:${{ github.sha }}
@@ -78,7 +78,7 @@ jobs:
           output: stock-api-sbom.cdx.json
 
       - name: Block images with high or critical vulnerabilities
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: stock-api:${{ github.sha }}
