@@ -157,6 +157,14 @@ GitHub Actions menjalankan test, membangun image, lalu memublikasikannya
 ke GHCR pada push ke branch main. Image diberi tag SHA commit lengkap.
 Test yang gagal menghentikan proses build.
 
+Sebelum publish, pipeline memindai seluruh riwayat Git dengan Gitleaks,
+menjalankan `npm audit` dengan ambang `high`, membangun image Docker,
+membuat SBOM CycloneDX, lalu memindai image dengan Trivy. Temuan image
+`HIGH` atau `CRITICAL` yang sudah memiliki perbaikan akan menggagalkan
+pipeline sehingga image tidak dipublikasikan dan PR GitOps tidak dibuat.
+SBOM dan laporan scan image disimpan sebagai artifact Actions selama 14
+hari. Gitleaks Action tidak memerlukan license untuk akun GitHub personal.
+
 Jika secret Actions `GITOPS_REPO_TOKEN` tersedia, workflow juga membuka
 pull request di repository `stock-api-k8s` untuk memperbarui image SHA
 yang dipakai Argo CD. Periksa dan gabungkan PR tersebut setelah validasi
