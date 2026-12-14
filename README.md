@@ -165,6 +165,10 @@ pipeline sehingga image tidak dipublikasikan dan PR GitOps tidak dibuat.
 SBOM dan laporan scan image disimpan sebagai artifact Actions selama 14
 hari. Gitleaks Action tidak memerlukan license untuk akun GitHub personal.
 
+Pada penerapan awal gate, `npm audit` menemukan satu advisory `HIGH` pada
+`body-parser@2.3.0` yang ditarik oleh Express. Lockfile diperbarui ke
+`body-parser@2.4.0`; `npm audit fix` kemudian melaporkan nol kerentanan.
+
 Jika secret Actions `GITOPS_REPO_TOKEN` tersedia, workflow juga membuka
 pull request di repository `stock-api-k8s` untuk memperbarui image SHA
 yang dipakai Argo CD. Periksa dan gabungkan PR tersebut setelah validasi
