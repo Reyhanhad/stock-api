@@ -13,6 +13,7 @@ if (process.env.POSTGRES_DB !== "stockdb_test") {
 const testApiKey = process.env.API_WRITE_KEY || "integration-test-api-write-key";
 process.env.API_WRITE_KEY = testApiKey;
 const { app, pool } = require("../src/app");
+const { migrate } = require("../src/migrate");
 const productName = `integration-${randomUUID()}`;
 
 before(async () => {
@@ -25,6 +26,7 @@ before(async () => {
   );
 
   await pool.query(sql);
+  await migrate(pool);
 });
 
 after(async () => {
@@ -46,6 +48,12 @@ test("Barang bisa ditambah, dibaca, dan diubah di PostgreSQL", async () => {
 
     const id = created.body.id;
 
+    const initialMovements = await request(app).get(`/products/${id}/movements`);
+    assert.equal(initialMovements.status, 200);
+    assert.equal(initialMovements.body.items.length, 1);
+    assert.equal(initialMovements.body.items[0].movement_type, "IN");
+    assert.equal(initialMovements.body.items[0].new_stock, 20);
+
     // Pastikan barang muncul di daftar.
     const listed = await request(app).get("/products");
 
@@ -59,7 +67,7 @@ test("Barang bisa ditambah, dibaca, dan diubah di PostgreSQL", async () => {
     const updated = await request(app)
       .patch(`/products/${id}/stock`)
       .set("Authorization", `Bearer ${testApiKey}`)
-      .send({ stock: 15 });
+      .send({ stock: 15, reason: "Stock count correction" });
 
     assert.equal(updated.status, 200);
     assert.equal(updated.body.stock, 15);
@@ -71,6 +79,29 @@ test("Barang bisa ditambah, dibaca, dan diubah di PostgreSQL", async () => {
     );
 
     assert.equal(stored.rows[0].stock, 15);
+
+    const outgoing = await request(app)
+      .post(`/products/${id}/movements`)
+      .set("Authorization", `Bearer ${testApiKey}`)
+      .send({ type: "OUT", quantity: 5, reason: "Order fulfilled" });
+    assert.equal(outgoing.status, 201);
+    assert.equal(outgoing.body.stock, 10);
+
+    const insufficient = await request(app)
+      .post(`/products/${id}/movements`)
+      .set("Authorization", `Bearer ${testApiKey}`)
+      .send({ type: "OUT", quantity: 11, reason: "Should fail" });
+    assert.equal(insufficient.status, 409);
+
+    const history = await request(app).get(`/products/${id}/movements`);
+    assert.equal(history.status, 200);
+    assert.equal(history.body.items.length, 3);
+    assert.deepEqual(
+      history.body.items.map((movement) => movement.movement_type),
+      ["OUT", "ADJUSTMENT", "IN"]
+    );
+    const finalStock = await pool.query("SELECT stock FROM products WHERE id = $1", [id]);
+    assert.equal(finalStock.rows[0].stock, 10);
   } finally {
     // Bersihkan hanya barang yang dibuat oleh pengujian ini.
     await pool.query(
