@@ -46,8 +46,9 @@ Tidak perlu memasang Node.js atau PostgreSQL di host untuk menjalankan
 proyek melalui Docker Compose.
 
 Pada database baru, tabel `products` dibuat otomatis dari
-`db/init/001-create-products.sql`. Script inisialisasi hanya berjalan
-ketika direktori data PostgreSQL masih kosong.
+`db/init/001-create-products.sql`. Migrasi bernomor di `db/migrations/`
+dijalankan aplikasi saat mulai dan dicatat di `schema_migrations`. Ini juga
+membuat perubahan skema berlaku pada volume PostgreSQL yang sudah berisi data.
 
 ## Endpoint
 
@@ -59,7 +60,9 @@ ketika direktori data PostgreSQL masih kosong.
 | GET | `/ready` | Memeriksa koneksi database |
 | GET | `/products` | Melihat daftar barang |
 | POST | `/products` | Menambahkan barang; memerlukan API key |
-| PATCH | `/products/:id/stock` | Mengganti jumlah stok barang; memerlukan API key |
+| POST | `/products/:id/movements` | Mencatat barang masuk/keluar; memerlukan API key |
+| GET | `/products/:id/movements` | Melihat riwayat mutasi stok, default 50 catatan |
+| PATCH | `/products/:id/stock` | Penyesuaian stok dengan alasan; memerlukan API key |
 
 Endpoint yang mengubah data memerlukan header `Authorization: Bearer <API key>`.
 Atur `API_WRITE_KEY` di file `.env` dari secret acak, misalnya dengan
@@ -90,16 +93,31 @@ Melihat daftar barang:
 curl http://localhost:3001/products
 ```
 
-Mengganti stok menjadi 15.
-Ganti ID `1` dengan ID dari respons penambahan barang:
+Mencatat stok keluar. Stok dan riwayat disimpan dalam satu transaksi; jika stok
+tidak cukup, keduanya tidak berubah. Ganti ID `1` dengan ID barang:
 
 ```bash
 source .env
-curl -i -X PATCH http://localhost:3001/products/1/stock \
+curl -i -X POST http://localhost:3001/products/1/movements \
   -H "Authorization: Bearer ${API_WRITE_KEY}" \
   -H "Content-Type: application/json" \
-  -d '{"stock":15}'
+  -d '{"type":"OUT","quantity":5,"reason":"Pesanan pelanggan"}'
 ```
+
+Jenis mutasi `IN` menambah stok, sedangkan `OUT` mengurangi stok. Pembuatan
+barang dengan stok awal positif juga tercatat sebagai `IN`. Endpoint lama
+`PATCH` tetap tersedia untuk koreksi inventaris dan sekarang wajib menyertakan
+alasan; koreksi akan dicatat sebagai `ADJUSTMENT`.
+
+Melihat riwayat mutasi (bisa memakai `?limit=20&offset=0`):
+
+```bash
+curl "http://localhost:3001/products/1/movements?limit=20&offset=0"
+```
+
+Riwayat mencatat stok sebelum dan sesudah perubahan, jumlah, jenis, alasan, dan
+waktu. Pembaruan stok dan penyisipan catatan mutasi berlangsung dalam transaksi
+PostgreSQL yang sama.
 
 Menguji penolakan stok negatif; respons yang diharapkan adalah HTTP 400:
 
