@@ -1,6 +1,8 @@
 const { test, after } = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");
+const testApiKey = process.env.API_WRITE_KEY || "local-test-api-write-key";
+process.env.API_WRITE_KEY = testApiKey;
 const { app, pool } = require("../src/app");
 
 after(async () => {
@@ -27,6 +29,7 @@ test("GET /version mengembalikan nama dan versi aplikasi", async () => {
 test("POST /products menolak stok negatif", async () => {
   const response = await request(app)
     .post("/products")
+    .set("Authorization", `Bearer ${testApiKey}`)
     .send({
       name: "Buku Tulis",
       stock: -1,

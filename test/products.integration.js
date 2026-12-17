@@ -10,6 +10,8 @@ if (process.env.POSTGRES_DB !== "stockdb_test") {
   throw new Error("Integration test hanya boleh memakai stockdb_test");
 }
 
+const testApiKey = process.env.API_WRITE_KEY || "integration-test-api-write-key";
+process.env.API_WRITE_KEY = testApiKey;
 const { app, pool } = require("../src/app");
 const productName = `integration-${randomUUID()}`;
 
@@ -34,6 +36,7 @@ test("Barang bisa ditambah, dibaca, dan diubah di PostgreSQL", async () => {
     // Tambahkan barang melalui API.
     const created = await request(app)
       .post("/products")
+      .set("Authorization", `Bearer ${testApiKey}`)
       .send({ name: productName, stock: 20 });
 
     assert.equal(created.status, 201);
@@ -55,6 +58,7 @@ test("Barang bisa ditambah, dibaca, dan diubah di PostgreSQL", async () => {
     // Ubah stok melalui API.
     const updated = await request(app)
       .patch(`/products/${id}/stock`)
+      .set("Authorization", `Bearer ${testApiKey}`)
       .send({ stock: 15 });
 
     assert.equal(updated.status, 200);
