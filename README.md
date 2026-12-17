@@ -58,8 +58,13 @@ ketika direktori data PostgreSQL masih kosong.
 | GET | `/version` | Menampilkan SHA versi image yang sedang berjalan |
 | GET | `/ready` | Memeriksa koneksi database |
 | GET | `/products` | Melihat daftar barang |
-| POST | `/products` | Menambahkan barang |
-| PATCH | `/products/:id/stock` | Mengganti jumlah stok barang |
+| POST | `/products` | Menambahkan barang; memerlukan API key |
+| PATCH | `/products/:id/stock` | Mengganti jumlah stok barang; memerlukan API key |
+
+Endpoint yang mengubah data memerlukan header `Authorization: Bearer <API key>`.
+Atur `API_WRITE_KEY` di file `.env` dari secret acak, misalnya dengan
+`openssl rand -hex 32`. Jangan commit file `.env` atau mengirim key lewat chat.
+Jika key belum dikonfigurasi, endpoint tulis menolak request dengan HTTP 503.
 
 ## Contoh Penggunaan
 
@@ -72,7 +77,9 @@ curl -i http://localhost:3001/ready
 Menambahkan barang:
 
 ```bash
+source .env
 curl -i -X POST http://localhost:3001/products \
+  -H "Authorization: Bearer ${API_WRITE_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"name":"Buku Tulis","stock":20}'
 ```
@@ -87,7 +94,9 @@ Mengganti stok menjadi 15.
 Ganti ID `1` dengan ID dari respons penambahan barang:
 
 ```bash
+source .env
 curl -i -X PATCH http://localhost:3001/products/1/stock \
+  -H "Authorization: Bearer ${API_WRITE_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"stock":15}'
 ```
@@ -95,7 +104,9 @@ curl -i -X PATCH http://localhost:3001/products/1/stock \
 Menguji penolakan stok negatif; respons yang diharapkan adalah HTTP 400:
 
 ```bash
+source .env
 curl -i -X POST http://localhost:3001/products \
+  -H "Authorization: Bearer ${API_WRITE_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"name":"Barang Invalid","stock":-1}'
 ```

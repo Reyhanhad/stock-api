@@ -2,6 +2,7 @@ const { logger, requestLogger } = require("./logger");
 const { metricsMiddleware, metricsHandler } = require("./metrics");
 const express = require("express");
 const { Pool } = require("pg");
+const { timingSafeEqual } = require("node:crypto");
 
 const app = express();
 const appVersion = process.env.APP_VERSION || require("../package.json").version;
@@ -23,6 +24,31 @@ pool.on("error", (error) => {
 });
 
 app.use(express.json());
+
+// API key melindungi endpoint yang mengubah data. Simpan nilainya di secret,
+// jangan hardcode atau commit ke repository.
+function requireWriteKey(req, res, next) {
+  const expectedKey = process.env.API_WRITE_KEY;
+
+  if (!expectedKey) {
+    return res.status(503).json({ error: "Akses tulis belum dikonfigurasi" });
+  }
+
+  const authorization = req.get("authorization") || "";
+  const match = authorization.match(/^Bearer (.+)$/);
+  const providedKey = match?.[1] || "";
+  const expected = Buffer.from(expectedKey);
+  const provided = Buffer.from(providedKey);
+
+  if (
+    expected.length !== provided.length ||
+    !timingSafeEqual(expected, provided)
+  ) {
+    return res.status(401).json({ error: "Kredensial tidak valid" });
+  }
+
+  next();
+}
 
 app.get("/", (req, res) => {
   res.json({ message: "Stock API" });
@@ -70,7 +96,7 @@ app.get("/products", async (req, res) => {
   }
 });
 
-app.post("/products", async (req, res) => {
+app.post("/products", requireWriteKey, async (req, res) => {
   const { name, stock } = req.body ?? {};
 
   if (
@@ -99,7 +125,7 @@ app.post("/products", async (req, res) => {
   }
 });
 
-app.patch("/products/:id/stock", async (req, res) => {
+app.patch("/products/:id/stock", requireWriteKey, async (req, res) => {
   const id = Number(req.params.id);
   const { stock } = req.body ?? {};
 
